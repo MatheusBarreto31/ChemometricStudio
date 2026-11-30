@@ -525,7 +525,8 @@ def load_data(d_specs_separator: str = "Auto detect", d_specs_headlines: str = "
         smp_path: Optional path to sample labels file (text)
         transpose: Whether to transpose data (defaults to False)
         axis_info: Optional axis ranges (e.g., ["100 200", ""]) or semicolon-separated string;
-            empty entries use the default index axis and labels for that dimension
+            empty entries use the default index axis and labels for that dimension;
+            each range is 'start end', 'start-end', or 'start:end' (supports scientific notation and negative values)
         reshape_order: Reshape order for multiway data - 'F' (Fortran/MATLAB column-major, default) or 'C' (C row-major)
         dim_labels: Optional list of dimension names or comma-separated string
         axis_nature: Optional list describing axis nature for each dimension ('Continuous' or 'Discrete')
@@ -1550,7 +1551,8 @@ def _generate_axis_info(axis_info, X: np.ndarray, scale_type: Optional[List[str]
     Generate axis vectors from axis information with optional scale types.
     
     Args:
-        axis_info: Axis ranges or semicolon-separated string; empty entries use default indices
+        axis_info: Axis ranges or semicolon-separated string; empty entries use default indices;
+            each range is 'start end', 'start-end', or 'start:end' (supports scientific notation and negative values)
         X: Data array to match dimensions
         scale_type: Optional list of scale types ('Linear', 'Log10', 'Log2', 'Ln') for each dimension
         
@@ -1594,14 +1596,61 @@ def _generate_axis_info(axis_info, X: np.ndarray, scale_type: Optional[List[str]
             if not spec:
                 axis_vectors.append(np.arange(1, dim_size + 1, dtype=float))
                 continue
-            parts = spec.split()
-            if len(parts) != 2:
-                print(f"Warning: Invalid axis specification '{spec}'. Expected format: 'start end'")
+            
+            start = None
+            end = None
+            
+            # Try different separator strategies
+            if ' ' in spec:
+                parts = spec.split()
+                if len(parts) == 2:
+                    try:
+                        start = float(parts[0])
+                        end = float(parts[1])
+                    except ValueError:
+                        pass
+            
+            # If space separator didn't work, try dash or colon
+            if start is None or end is None:
+                # Try to intelligently split on '-' or ':'
+                # For '-': find a split point that leaves two valid floats
+                # For ':': simpler, just split on the last ':'
+                
+                if ':' in spec and start is None:
+                    # Try colon split (simple case)
+                    parts = spec.split(':')
+                    if len(parts) == 2:
+                        try:
+                            start = float(parts[0].strip())
+                            end = float(parts[1].strip())
+                        except ValueError:
+                            pass
+                
+                if start is None and '-' in spec:
+                    # Try dash split (more complex due to scientific notation and negative numbers)
+                    # Strategy: try to find a split point that makes both sides valid floats
+                    # Look for '-' that's not part of scientific notation (not preceded by e/E)
+                    # and not at the start of a negative number (not right after another separator)
+                    
+                    for split_idx in range(1, len(spec)):
+                        if spec[split_idx] == '-':
+                            left = spec[:split_idx].strip()
+                            right = spec[split_idx+1:].strip()
+                            if left and right:
+                                try:
+                                    start_val = float(left)
+                                    end_val = float(right)
+                                    start = start_val
+                                    end = end_val
+                                    break
+                                except ValueError:
+                                    continue
+            
+            if start is None or end is None:
+                print(f"Warning: Invalid axis specification '{spec}'. Expected format: 'start end' (space, '-', or ':' separated)")
                 return None
             
             try:
-                start = float(parts[0])
-                end = float(parts[1])
                 
                 # Get scale type for this dimension (default to Linear)
                 current_scale = 'Linear'

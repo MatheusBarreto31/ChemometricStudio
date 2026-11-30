@@ -98,6 +98,14 @@ PROJECT_LICENSE_PATH = BASE_DIR / "LICENSE"
 EULA_PATH = BASE_DIR / "EULA.md"
 PYPROJECT_PATH = BASE_DIR / "pyproject.toml"
 MANUAL_INDEX_PATH = BASE_DIR / "Manual" / "index.html"
+
+
+def _setup_entry_width(widget_spec: Dict[str, Any], full_width: int) -> int:
+    """Return the entry's character width, scaled by the layout's length."""
+    length = widget_spec.get("length", widget_spec.get("lenght", 1))
+    if isinstance(length, bool) or not isinstance(length, (int, float)) or not 0 <= length <= 1:
+        raise ValueError(f"Invalid length for setup field {widget_spec.get('name')!r}: expected a number between 0 and 1, got {length!r}")
+    return max(1, round(full_width * length))
 SELAWIK_TTF_PATH = FONTS_DIR / "Selawik" / "selawk.ttf"
 SPLASH_VERSION_FONT_SIZE = 14
 SPLASH_SUBTITLE_FONT_SIZE = 13
@@ -7487,7 +7495,7 @@ class ChemometricsGUI:
             
             # Create widget based on type
             if widget_type == "entry":
-                entry = ttk.Entry(input_container, width=40)
+                entry = ttk.Entry(input_container, width=_setup_entry_width(widget_spec, 40))
                 value = func_config.get(name, default if default else "")
                 if value:
                     entry.insert(0, str(value))
@@ -7885,7 +7893,7 @@ class ChemometricsGUI:
                     item_label = ttk.Label(item_frame, text=f"  {item_labels[i]}:", width=18)
                     item_label.pack(side=tk.LEFT)
                     
-                    entry = ttk.Entry(item_frame, width=38)
+                    entry = ttk.Entry(item_frame, width=_setup_entry_width(widget_spec, 38))
                     if i < len(current_values) and current_values[i]:
                         entry.insert(0, current_values[i])
                     elif default_value:
@@ -9505,7 +9513,7 @@ class ChemometricsGUI:
             item_label = ttk.Label(item_frame, text=f"  {item_labels[i]}:", width=18)
             item_label.pack(side=tk.LEFT)
             
-            entry = ttk.Entry(item_frame, width=38)
+            entry = ttk.Entry(item_frame, width=_setup_entry_width(widget_spec, 38))
             if i < len(current_values) and current_values[i]:
                 entry.insert(0, current_values[i])
             elif default_value:

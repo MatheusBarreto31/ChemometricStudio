@@ -7,7 +7,7 @@
     "d_specs_headlines": "Header Rows",
     "d_specs_headcolumns": "Header Columns",
     "d_specs_type": "Data Type",
-    "d_specs_dimensions": "Data Dimensions",
+    "d_specs_dimensions": "Data Dimensions (if folding is needed)",
     "data_path": "X Data Files",
     "nway_flag": "Data Order",
     "multi_file_per_sample": "Multiple files per sample",
@@ -16,11 +16,11 @@
     "y_path": "Y Data File",
     "y_labels": "Y Labels",
     "y_labels_from_file": "Y Labels from File",
-    "var_path": "Axis Labels Files",
+    "var_path": "Axis Data Files",
     "smp_path": "Sample Labels",
     "dim_labels": "Dimension Names",
     "axis_nature": "Axis Nature",
-    "scale_type": "Scale Type",
+    "scale_type": "Scale Type (for generation)",
     "transpose": "Transpose",
     "reshape_order": "Reshape Order",
     "axis_info": "Axis Generation Info",
@@ -108,13 +108,26 @@
   "long_description": "This step loads your calibration/training dataset including data (X), response variables (Y), and optional metadata.\n\nInput Data Components:\n- X Data (Spectra): Main spectroscopic measurements (required)\n- Y Data (Responses): Target/dependent variables (optional)\n- Variable Labels: Wavelengths, frequencies, or variable names (optional)\n- Sample Labels: Sample IDs or identifiers (optional)\n\nData Formats:\n- CSV files with configurable delimiters (comma, tabs, spaces)\n- Matrix format: samples (rows) x variables (columns)\n- Vector formats for specialized data types\n- Support for multiple files via file selection\n\nConfiguration:\n- Use Auto detect for separator and data type when possible\n- Leave Header Rows empty to auto-detect how many non-data lines to skip\n- Leave Header Columns empty to auto-detect how many leading non-data columns to skip\n- Choose explicit values only when auto-detection is not appropriate\n- Transpose if needed (samples in columns instead of rows)\n\nThe loaded data becomes input for preprocessing and validation steps.",
   "setup": {
     "categories": [
-      "Data Dimensionality",
-      "Data Files",
+      "X Data",
+      "Responses & Sample Metadata",
+      "Data Structure",
       "File Format",
       "Axis Configuration",
-      "Additional Options"
+      "Advanced Options"
     ],
     "layout": [
+      {
+        "name": "nway_flag",
+        "label": "Data Order",
+        "category": "Data Structure",
+        "widget": "entry",
+        "length": 0.25,
+        "type": "int",
+        "default": "1",
+        "required": true,
+        "input_type": "user",
+        "tooltip": "Data dimensionality of each of your samples: 1 for vectors, 2 for matrices, etc."
+      },
       {
         "name": "d_specs_separator",
         "label": "Data Separator",
@@ -162,7 +175,7 @@
       {
         "name": "d_specs_type",
         "label": "Data Type",
-        "category": "File Format",
+        "category": "Data Structure",
         "widget": "combobox",
         "values": [
           "Auto detect",
@@ -187,8 +200,8 @@
       },
       {
         "name": "d_specs_dimensions",
-        "label": "Data Dimensions",
-        "category": "File Format",
+        "label": "Data Dimensions (if folding is needed)",
+        "category": "Data Structure",
         "widget": "entry_list",
         "count_source": "nway_flag",
         "default": "",
@@ -199,7 +212,7 @@
       {
         "name": "data_path",
         "label": "X Data Files",
-        "category": "Data Files",
+        "category": "X Data",
         "widget": "file_selector",
         "multiple": true,
         "required": true,
@@ -208,20 +221,9 @@
         "ispath": true
       },
       {
-        "name": "nway_flag",
-        "label": "Data Order",
-        "category": "Data Dimensionality",
-        "widget": "entry",
-        "type": "int",
-        "default": "1",
-        "required": true,
-        "input_type": "user",
-        "tooltip": "Data dimensionality of each of your samples: 1 for vectors, 2 for matrices, etc."
-      },
-      {
         "name": "multi_file_per_sample",
         "label": "Multiple files per sample",
-        "category": "Data Files",
+        "category": "Data Structure",
         "widget": "checkbutton",
         "default": false,
         "required": false,
@@ -237,7 +239,7 @@
       {
         "name": "num_samples",
         "label": "Number of Samples",
-        "category": "Data Files",
+        "category": "Data Structure",
         "widget": "entry",
         "type": "int",
         "default": "1",
@@ -251,7 +253,7 @@
       {
         "name": "s_padding_type",
         "label": "Sample Padding Type",
-        "category": "Additional Options",
+        "category": "Data Structure",
         "widget": "combobox",
         "values": [
           "NaN",
@@ -271,7 +273,7 @@
       {
         "name": "y_path",
         "label": "Y Data File",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "file_selector",
         "multiple": false,
         "required": false,
@@ -285,7 +287,7 @@
       {
         "name": "y_columns",
         "label": "Y Columns",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "entry",
         "type": "str",
         "default": "",
@@ -297,22 +299,9 @@
         }
       },
       {
-        "name": "y_labels_from_file",
-        "label": "Y Labels from File",
-        "category": "Data Files",
-        "widget": "checkbutton",
-        "default": false,
-        "required": false,
-        "input_type": "user",
-        "tooltip": "If enabled, the first row of the Y file is used as Y-column labels and excluded from Y numeric data.",
-        "visible_if": {
-          "y_from_x": false
-        }
-      },
-      {
         "name": "y_labels",
         "label": "Y Labels",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "entry",
         "type": "str",
         "default": "",
@@ -324,9 +313,35 @@
         }
       },
       {
+        "name": "y_from_x",
+        "label": "Y from X File",
+        "category": "Responses & Sample Metadata",
+        "widget": "checkbutton",
+        "default": false,
+        "required": false,
+        "input_type": "user",
+        "tooltip": "Extract Y data from columns in the X file instead of loading a separate Y file. Only available for X Matrix data type.",
+        "visible_if": {
+          "d_specs_type": ["Auto detect", "x_matrix"]
+        }
+      },
+      {
+        "name": "y_labels_from_file",
+        "label": "Y Labels from File",
+        "category": "Responses & Sample Metadata",
+        "widget": "checkbutton",
+        "default": false,
+        "required": false,
+        "input_type": "user",
+        "tooltip": "If enabled, the first row of the Y file is used as Y-column labels and excluded from Y numeric data.",
+        "visible_if": {
+          "y_from_x": false
+        }
+      },
+      {
         "name": "cdata_path",
         "label": "Classification Data File",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "file_selector",
         "multiple": false,
         "required": false,
@@ -340,7 +355,7 @@
       {
         "name": "class_columns",
         "label": "Class Columns",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "entry",
         "type": "str",
         "default": "",
@@ -352,9 +367,22 @@
         }
       },
       {
+        "name": "class_from_x",
+        "label": "Class from X File",
+        "category": "Responses & Sample Metadata",
+        "widget": "checkbutton",
+        "default": false,
+        "required": false,
+        "input_type": "user",
+        "tooltip": "Extract class labels from columns in the X file instead of loading a separate classification file. Only available for X Matrix data type.",
+        "visible_if": {
+          "d_specs_type": ["Auto detect", "x_matrix"]
+        }
+      },
+      {
         "name": "smp_path",
         "label": "Sample Labels",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "file_selector",
         "multiple": false,
         "required": false,
@@ -368,7 +396,7 @@
       {
         "name": "smp_column",
         "label": "Sample Label Column",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "entry",
         "type": "int",
         "default": "",
@@ -380,35 +408,9 @@
         }
       },
       {
-        "name": "y_from_x",
-        "label": "Y from X File",
-        "category": "Data Files",
-        "widget": "checkbutton",
-        "default": false,
-        "required": false,
-        "input_type": "user",
-        "tooltip": "Extract Y data from columns in the X file instead of loading a separate Y file. Only available for X Matrix data type.",
-        "visible_if": {
-          "d_specs_type": ["Auto detect", "x_matrix"]
-        }
-      },
-      {
-        "name": "class_from_x",
-        "label": "Class from X File",
-        "category": "Data Files",
-        "widget": "checkbutton",
-        "default": false,
-        "required": false,
-        "input_type": "user",
-        "tooltip": "Extract class labels from columns in the X file instead of loading a separate classification file. Only available for X Matrix data type.",
-        "visible_if": {
-          "d_specs_type": ["Auto detect", "x_matrix"]
-        }
-      },
-      {
         "name": "smp_from_x",
         "label": "Sample Labels from X File",
-        "category": "Data Files",
+        "category": "Responses & Sample Metadata",
         "widget": "checkbutton",
         "default": false,
         "required": false,
@@ -417,17 +419,6 @@
         "visible_if": {
           "d_specs_type": ["Auto detect", "x_matrix"]
         }
-      },
-      {
-        "name": "var_path",
-        "label": "Axis Labels Files",
-        "category": "Axis Configuration",
-        "widget": "file_selector_list",
-        "count_source": "nway_flag",
-        "required": false,
-        "input_type": "user",
-        "tooltip": "Files containing axis labels for each dimension (one file per dimension, based on Data Order). Axis files may be row-wise or column-wise vectors. Separator is auto-detected per file (spaces, tabs, commas, or semicolons).",
-        "ispath": true
       },
       {
         "name": "dim_labels",
@@ -439,6 +430,17 @@
         "required": false,
         "input_type": "user",
         "tooltip": "Name for each dimension. Empty values will use position index."
+      },
+      {
+        "name": "var_path",
+        "label": "Axis Data Files",
+        "category": "Axis Configuration",
+        "widget": "file_selector_list",
+        "count_source": "nway_flag",
+        "required": false,
+        "input_type": "user",
+        "tooltip": "Files containing axis labels for each dimension (one file per dimension, based on Data Order). Axis files may be row-wise or column-wise vectors. Separator is auto-detected per file (spaces, tabs, commas, or semicolons).",
+        "ispath": true
       },
       {
         "name": "axis_nature",
@@ -460,26 +462,9 @@
         "tooltip": "Nature for each axis (one per dimension). Use Continuous for numerical scales and Discrete for categorical/indexed axes."
       },
       {
-        "name": "scale_type",
-        "label": "Scale Type",
-        "category": "Axis Configuration",
-        "widget": "combobox_list",
-        "count_source": "nway_flag",
-        "values": [
-          "Linear",
-          "Log10",
-          "Log2",
-          "Ln"
-        ],
-        "default": "Linear",
-        "required": false,
-        "input_type": "user",
-        "tooltip": "Scale type for generating axis vectors from start/end points (one per dimension)"
-      },
-      {
         "name": "transpose",
         "label": "Transpose Data",
-        "category": "Additional Options",
+        "category": "Advanced Options",
         "widget": "checkbutton",
         "default": false,
         "required": false,
@@ -489,7 +474,7 @@
       {
         "name": "reshape_order",
         "label": "Reshape Order",
-        "category": "Additional Options",
+        "category": "Advanced Options",
         "widget": "combobox",
         "values": [
           "F",
@@ -513,7 +498,24 @@
         "default": "",
         "required": false,
         "input_type": "user",
-        "tooltip": "Axis range for each dimension as 'start end' (e.g., '100 200'). Leave an entry empty to use default indices and labels for that dimension."
+        "tooltip": "Axis range for each dimension as 'start end', 'start-end', or 'start:end' (e.g., '100 200', '1e-5-1e-3', or '20:-5'). Supports scientific notation and negative values. Leave an entry empty to use default indices and labels for that dimension."
+      },
+      {
+        "name": "scale_type",
+        "label": "Scale Type (for generation)",
+        "category": "Axis Configuration",
+        "widget": "combobox_list",
+        "count_source": "nway_flag",
+        "values": [
+          "Linear",
+          "Log10",
+          "Log2",
+          "Ln"
+        ],
+        "default": "Linear",
+        "required": false,
+        "input_type": "user",
+        "tooltip": "Scale type for generating axis vectors from start/end points (one per dimension)"
       }
     ]
   },
