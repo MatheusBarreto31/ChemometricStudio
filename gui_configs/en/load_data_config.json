@@ -513,7 +513,7 @@
         "default": "",
         "required": false,
         "input_type": "user",
-        "tooltip": "Axis range for each dimension as 'start end' (e.g., '100 200'). One entry per dimension."
+        "tooltip": "Axis range for each dimension as 'start end' (e.g., '100 200'). Leave an entry empty to use default indices and labels for that dimension."
       }
     ]
   },

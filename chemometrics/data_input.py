@@ -524,7 +524,8 @@ def load_data(d_specs_separator: str = "Auto detect", d_specs_headlines: str = "
         var_path: Optional list of paths to axis labels files (one per dimension, based on nway_flag)
         smp_path: Optional path to sample labels file (text)
         transpose: Whether to transpose data (defaults to False)
-        axis_info: Optional list of axis ranges (e.g., ["100 200", "1 10"]) or semicolon-separated string
+        axis_info: Optional axis ranges (e.g., ["100 200", ""]) or semicolon-separated string;
+            empty entries use the default index axis and labels for that dimension
         reshape_order: Reshape order for multiway data - 'F' (Fortran/MATLAB column-major, default) or 'C' (C row-major)
         dim_labels: Optional list of dimension names or comma-separated string
         axis_nature: Optional list describing axis nature for each dimension ('Continuous' or 'Discrete')
@@ -618,9 +619,9 @@ def load_data(d_specs_separator: str = "Auto detect", d_specs_headlines: str = "
     if axis_info:
         if isinstance(axis_info, str):
             # Parse from semicolon-separated string
-            axis_info_list = [a.strip() for a in axis_info.split(';') if a.strip()]
+            axis_info_list = [a.strip() for a in axis_info.split(';')]
         elif isinstance(axis_info, list):
-            axis_info_list = [a.strip() if isinstance(a, str) else a for a in axis_info if a]
+            axis_info_list = [a.strip() if isinstance(a, str) else a for a in axis_info]
 
     sample_paths = None
     cal_s_mask: Optional[np.ndarray] = None
@@ -778,7 +779,7 @@ def load_data(d_specs_separator: str = "Auto detect", d_specs_headlines: str = "
         smp_labels = extracted_smp
 
     # Generate axis information (numerical vectors)
-    if axis_info_list:
+    if axis_info_list and any(axis_info_list):
         # Use provided axis information with scale types
         axis_n_info = _generate_axis_info(axis_info_list, X, scale_type_list)
     else:
@@ -791,7 +792,7 @@ def load_data(d_specs_separator: str = "Auto detect", d_specs_headlines: str = "
         smp_labels,
         nway_flag,
         axis_n_info,
-        prefer_axis_numeric_labels=bool(axis_info_list),
+        prefer_axis_numeric_labels=[bool(spec) for spec in axis_info_list] if axis_info_list else None,
     )
 
     # Generate dimension labels
@@ -1549,7 +1550,7 @@ def _generate_axis_info(axis_info, X: np.ndarray, scale_type: Optional[List[str]
     Generate axis vectors from axis information with optional scale types.
     
     Args:
-        axis_info: List of axis ranges (e.g., ["100 200", "1 10"]) or semicolon-separated string
+        axis_info: Axis ranges or semicolon-separated string; empty entries use default indices
         X: Data array to match dimensions
         scale_type: Optional list of scale types ('Linear', 'Log10', 'Log2', 'Ln') for each dimension
         
@@ -1562,23 +1563,22 @@ def _generate_axis_info(axis_info, X: np.ndarray, scale_type: Optional[List[str]
     try:
         # Normalize axis_info to list
         if isinstance(axis_info, str):
-            axis_specs = [spec.strip() for spec in axis_info.split(';') if spec.strip()]
+            axis_specs = [spec.strip() for spec in axis_info.split(';')]
         elif isinstance(axis_info, list):
-            axis_specs = [spec.strip() if isinstance(spec, str) else spec for spec in axis_info if spec]
+            axis_specs = [spec.strip() if isinstance(spec, str) else spec for spec in axis_info]
         else:
             return None
         
-        # Filter out empty specs
-        axis_specs = [spec for spec in axis_specs if spec]
-        
-        if not axis_specs:
+        if not any(axis_specs):
             return None
         
         # Get data shape (excluding sample dimension)
         data_shape = X.shape[1:]  # Skip first dimension (samples)
         
-        # Check if number of axis specs matches data dimensions (excluding samples)
-        if len(axis_specs) != len(data_shape):
+        # Missing trailing specifications use the same defaults as empty entries.
+        if len(axis_specs) < len(data_shape):
+            axis_specs.extend([""] * (len(data_shape) - len(axis_specs)))
+        if len(axis_specs) > len(data_shape):
             print(f"Warning: Number of axis specifications ({len(axis_specs)}) doesn't match data dimensions ({len(data_shape)})")
             return None
         
@@ -1591,6 +1591,9 @@ def _generate_axis_info(axis_info, X: np.ndarray, scale_type: Optional[List[str]
         
         # Remaining vectors: from axis_info specifications
         for i, (spec, dim_size) in enumerate(zip(axis_specs, data_shape)):
+            if not spec:
+                axis_vectors.append(np.arange(1, dim_size + 1, dtype=float))
+                continue
             parts = spec.split()
             if len(parts) != 2:
                 print(f"Warning: Invalid axis specification '{spec}'. Expected format: 'start end'")
@@ -1661,7 +1664,7 @@ def _load_axis_text_info(
     smp_labels: List[str],
     nway_flag: int,
     axis_n_info: Optional[List[np.ndarray]],
-    prefer_axis_numeric_labels: bool = False,
+    prefer_axis_numeric_labels: Optional[List[bool]] = None,
 ) -> List[List[str]]:
     """
     Load axis text labels from files and build axis_t_info structure.
@@ -1671,8 +1674,8 @@ def _load_axis_text_info(
         smp_labels: Sample labels (used for position 0)
         nway_flag: Number of dimensions (excluding samples)
         axis_n_info: Axis numerical vectors (used for fallback label generation)
-        prefer_axis_numeric_labels: If True, missing text labels are generated from
-                       axis_n_info values when available.
+        prefer_axis_numeric_labels: Per-dimension flags for generating missing text
+                       labels from axis_n_info values when available.
         
     Returns:
         List of string lists, where position 0 is sample labels and subsequent positions
@@ -1759,7 +1762,8 @@ def _load_axis_text_info(
                 axis_vector = np.asarray(axis_n_info[i]).reshape(-1)
                 dim_size = len(axis_vector)
 
-            if prefer_axis_numeric_labels and axis_vector is not None and dim_size > 0:
+            if (prefer_axis_numeric_labels and i - 1 < len(prefer_axis_numeric_labels)
+                    and prefer_axis_numeric_labels[i - 1] and axis_vector is not None and dim_size > 0):
                 # Mirror generated numeric axis vectors into text labels.
                 axis_t_info[i] = [f"{float(v):g}" for v in axis_vector]
                 continue
